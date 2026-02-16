@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DBRC - Dynamic Block Remapping Cache</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --bg-dark: #111827;
+            --bg-card: #1f2937;
+            --bg-block: #374151;
+            --cyan: #22d3ee;
+            --cyan-dark: #0891b2;
+            --amber: #f59e0b;
+            --amber-dark: #b45309;
+            --blue: #3b82f6;
+            --blue-dark: #1d4ed8;
+            --green: #22c55e;
+            --green-dark: #15803d;
+            --purple: #a855f7;
+            --purple-dark: #7e22ce;
+            --red: #ef4444;
+            --orange: #f97316;
+            --gray: #6b7280;
+            --gray-light: #9ca3af;
+            --gray-dark: #4b5563;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-dark);
+            color: #fff;
+            line-height: 1.6;
+        }
+        
+        /* Header */
+        .header {
+            text-align: center;
+            padding: 3rem 1rem;
+            border-bottom: 1px solid #374151;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+        
+        .header h1 .highlight {
+            color: var(--cyan);
+        }
+        
+        .header .subtitle {
+            color: var(--gray-light);
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+        }
+        
+        .header .meta {
+            color: var(--gray);
+            font-size: 0.9rem;
+        }
+        
+        .header .meta span {
+            margin: 0 0.5rem;
+        }
+        
+        .paper-link {
+            display: inline-block;
+            background: linear-gradient(135deg, var(--cyan-dark), var(--blue-dark));
+            color: #fff;
+            text-decoration: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-size: 0.95rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            box-shadow: 0 4px 15px rgba(34, 211, 238, 0.2);
+        }
+        
+        .paper-link:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(34, 211, 238, 0.3);
+        }
+        
+        /* Navigation */
+        .nav {
+            position: sticky;
+            top: 0;
+            background: rgba(17, 24, 39, 0.95);
+            backdrop-filter: blur(8px);
+            border-bottom: 1px solid #374151;
+            z-index: 100;
+            padding: 0.75rem 1rem;
+        }
+        
+        .nav-links {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            gap: 1.5rem;
+            overflow-x: auto;
+        }
+        
+        .nav-links a {
+            color: var(--gray-light);
+            text-decoration: none;
+            font-size: 0.9rem;
+            white-space: nowrap;
+            transition: color 0.2s;
+        }
+        
+        .nav-links a:hover {
+            color: var(--cyan);
+        }
+        
+        /* Main */
+        main {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 3rem 1rem;
+        }
+        
+        section {
+            margin-bottom: 4rem;
+        }
+        
+        .section-title {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        
+        .section-number {
+            width: 2rem;
+            height: 2rem;
+            background: var(--cyan-dark);
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+        
+        /* Cards Grid */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+        
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1rem;
+        }
+        
+        .grid-4 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+        }
+        
+        .card {
+            background: var(--bg-card);
+            border-radius: 1rem;
+            padding: 1.5rem;
+        }
+        
+        .card.highlight-cyan {
+            border: 2px solid var(--cyan);
+        }
+        
+        .card h3 {
+            margin-bottom: 1rem;
+        }
+        
+        .card p {
+            color: var(--gray-light);
+            font-size: 0.9rem;
+        }
+        
+        .card-icon {
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            margin-bottom: 0.75rem;
+        }
+        
+        /* Concept comparison */
+        .concept-row {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+        
+        .concept-box {
+            padding: 0.5rem 1rem;
+            border-radius: 0.375rem;
+            font-size: 0.9rem;
+            min-width: 6rem;
+            text-align: center;
+        }
+        
+        .concept-arrow {
+            color: var(--gray);
+        }
+        
+        .concept-label {
+            color: var(--gray-light);
+            font-size: 0.85rem;
+        }
+        
+        /* Insight Box */
+        .insight-box {
+            background: linear-gradient(135deg, rgba(8, 145, 178, 0.2), rgba(126, 34, 206, 0.2));
+            border: 1px solid var(--cyan-dark);
+            border-radius: 1rem;
+            padding: 1.25rem;
+            margin-top: 1.5rem;
+        }
+        
+        .insight-box .highlight {
+            color: var(--cyan);
+            font-weight: bold;
+        }
+        
+        .insight-box .yellow {
+            color: #fbbf24;
+            font-weight: bold;
+        }
+        
+        /* Animation Section */
+        .animation-container {
+            background: var(--bg-card);
+            border-radius: 1rem;
+            padding: 1.5rem;
+        }
+        
+        /* Scenario buttons */
+        .scenario-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            justify-content: center;
+            margin-bottom: 1.5rem;
+        }
+        
+        .scenario-btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: var(--bg-block);
+            color: var(--gray-light);
+        }
+        
+        .scenario-btn:hover {
+            background: var(--gray-dark);
+        }
+        
+        .scenario-btn.active {
+            background: var(--cyan-dark);
+            color: #fff;
+            box-shadow: 0 4px 15px rgba(34, 211, 238, 0.3);
+        }
+        
+        .scenario-desc {
+            text-align: center;
+            color: var(--gray-light);
+            font-size: 0.9rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        /* Animation grid */
+        .animation-grid {
+            display: grid;
+            grid-template-columns: 200px 1fr;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        @media (max-width: 768px) {
+            .animation-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        /* B-TLB */
+        .btlb-panel {
+            background: var(--bg-dark);
+            border-radius: 0.75rem;
+            padding: 1rem;
+        }
+        
+        .btlb-title {
+            color: var(--cyan);
+            font-weight: bold;
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .btlb-title::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            background: var(--cyan);
+            border-radius: 50%;
+        }
+        
+        .btlb-subtitle {
+            color: var(--gray);
+            font-size: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+        
+        .btlb-entry {
+            background: var(--bg-block);
+            border-radius: 0.375rem;
+            padding: 0.5rem;
+            margin-bottom: 0.5rem;
+            font-size: 0.8rem;
+            transition: all 0.3s;
+        }
+        
+        .btlb-entry.invalid {
+            background: var(--bg-dark);
+            color: var(--gray);
+        }
+        
+        .btlb-entry.highlighted {
+            background: var(--cyan-dark);
+            box-shadow: 0 0 10px rgba(34, 211, 238, 0.5);
+        }
+        
+        .btlb-entry-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.25rem;
+        }
+        
+        .btlb-valid {
+            color: var(--green);
+        }
+        
+        .btlb-invalid {
+            color: var(--red);
+        }
+        
+        .btlb-status {
+            margin-top: 0.75rem;
+            padding: 0.5rem;
+            border-radius: 0.375rem;
+            text-align: center;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+        
+        .btlb-status.hit {
+            background: var(--green-dark);
+        }
+        
+        .btlb-status.miss {
+            background: #991b1b;
+        }
+        
+        .btlb-status.searching {
+            background: var(--amber-dark);
+            animation: pulse 1s infinite;
+        }
+        
+        .btlb-status.idle {
+            background: var(--bg-block);
+            color: var(--gray);
+        }
+        
+        /* Block Matrix */
+        .matrix-panel {
+            background: var(--bg-dark);
+            border-radius: 0.75rem;
+            padding: 1rem;
+        }
+        
+        .matrix-title {
+            color: var(--purple);
+            font-weight: bold;
+            font-size: 0.9rem;
+            margin-bottom: 0.25rem;
+        }
+        
+        .matrix-subtitle {
+            color: var(--gray);
+            font-size: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        
+        /* Address display */
+        .address-display {
+            background: var(--bg-block);
+            border-radius: 0.5rem;
+            padding: 0.75rem;
+            margin-bottom: 1rem;
+            display: none;
+        }
+        
+        .address-display.visible {
+            display: block;
+        }
+        
+        .address-label {
+            color: var(--gray-light);
+            font-size: 0.8rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .address-fields {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        
+        .address-field {
+            padding: 0.375rem 0.75rem;
+            border-radius: 0.375rem;
+            font-size: 0.8rem;
+            font-family: monospace;
+        }
+        
+        /* Block grid */
+        .block-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 0.5rem;
+        }
+        
+        @media (max-width: 600px) {
+            .block-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+        
+        .block {
+            position: relative;
+            padding: 0.75rem 0.5rem;
+            border-radius: 0.5rem;
+            text-align: center;
+            transition: all 0.3s;
+            min-height: 70px;
+        }
+        
+        .block.l0t { background: var(--amber-dark); }
+        .block.l1t { background: var(--blue-dark); }
+        .block.l2t { background: var(--green-dark); }
+        .block.data { background: #581c87; }
+        .block.empty { 
+            background: var(--bg-dark); 
+            border: 2px dashed var(--gray-dark);
+        }
+        
+        .block.active {
+            box-shadow: 0 0 0 3px var(--cyan), 0 0 20px rgba(34, 211, 238, 0.4);
+            transform: scale(1.05);
+            z-index: 10;
+        }
+        
+        .block.victim {
+            box-shadow: 0 0 0 3px var(--red), 0 0 20px rgba(239, 68, 68, 0.4);
+            animation: pulse 0.5s infinite;
+        }
+        
+        .block.success {
+            background: var(--green) !important;
+            box-shadow: 0 0 0 3px #86efac, 0 0 20px rgba(34, 197, 94, 0.4);
+        }
+        
+        .block.miss-block {
+            box-shadow: 0 0 0 3px var(--orange), 0 0 20px rgba(249, 115, 22, 0.4);
+        }
+        
+        .block-id {
+            font-size: 0.7rem;
+            opacity: 0.5;
+        }
+        
+        .block-label {
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+        
+        .block-type {
+            font-size: 0.65rem;
+            opacity: 0.7;
+            margin-top: 0.25rem;
+        }
+        
+        .reuse-badge {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--gray-dark);
+            font-size: 0.7rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .reuse-badge.visible {
+            opacity: 1;
+        }
+        
+        .reuse-badge.incremented {
+            background: var(--green);
+            color: #000;
+        }
+        
+        .reuse-badge.decremented {
+            background: var(--amber);
+            color: #000;
+        }
+        
+        .vbir-pointer {
+            position: absolute;
+            left: -12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--amber);
+            font-weight: bold;
+            animation: pulse 0.5s infinite;
+            display: none;
+        }
+        
+        .vbir-pointer.visible {
+            display: block;
+        }
+        
+        /* Legend */
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            justify-content: center;
+            margin-top: 1rem;
+            font-size: 0.8rem;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 0.25rem;
+        }
+        
+        /* Arrow display */
+        .arrow-display {
+            background: rgba(8, 145, 178, 0.2);
+            border: 1px solid var(--cyan-dark);
+            border-radius: 0.5rem;
+            padding: 0.75rem;
+            margin-bottom: 1rem;
+            text-align: center;
+            display: none;
+        }
+        
+        .arrow-display.visible {
+            display: block;
+        }
+        
+        .arrow-content {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            color: var(--cyan);
+            font-weight: bold;
+        }
+        
+        .arrow-svg {
+            width: 40px;
+            height: 20px;
+        }
+        
+        /* Step info */
+        .step-info {
+            border-radius: 0.75rem;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            border: 2px solid var(--gray-dark);
+            background: rgba(55, 65, 81, 0.5);
+            transition: all 0.3s;
+        }
+        
+        .step-info.success {
+            background: rgba(21, 128, 61, 0.2);
+            border-color: var(--green);
+        }
+        
+        .step-info.miss {
+            background: rgba(154, 52, 18, 0.2);
+            border-color: var(--orange);
+        }
+        
+        .step-info.victim {
+            background: rgba(153, 27, 27, 0.2);
+            border-color: var(--red);
+        }
+        
+        .step-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .step-badge {
+            background: var(--cyan-dark);
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+        
+        .step-title {
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+        
+        .step-desc {
+            color: var(--gray-light);
+        }
+        
+        /* Controls */
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            justify-content: center;
+        }
+        
+        .control-btn {
+            padding: 0.625rem 1.25rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .control-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+        
+        .control-btn.secondary {
+            background: var(--bg-block);
+            color: #fff;
+        }
+        
+        .control-btn.secondary:hover:not(:disabled) {
+            background: var(--gray-dark);
+        }
+        
+        .control-btn.primary {
+            background: var(--cyan-dark);
+            color: #fff;
+        }
+        
+        .control-btn.primary:hover {
+            background: var(--cyan);
+            color: #000;
+        }
+        
+        .control-btn.danger {
+            background: #991b1b;
+            color: #fff;
+        }
+        
+        .speed-select {
+            padding: 0.625rem 1rem;
+            border-radius: 0.5rem;
+            background: var(--bg-block);
+            color: #fff;
+            border: 1px solid var(--gray-dark);
+            font-size: 0.95rem;
+            cursor: pointer;
+        }
+        
+        /* Benefits section */
+        .benefits-card {
+            border-radius: 1rem;
+            padding: 1.5rem;
+        }
+        
+        .benefits-card.positive {
+            background: rgba(21, 128, 61, 0.1);
+            border: 1px solid var(--green-dark);
+        }
+        
+        .benefits-card.tradeoff {
+            background: rgba(154, 52, 18, 0.1);
+            border: 1px solid var(--orange);
+        }
+        
+        .benefits-card h3 {
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .benefits-card.positive h3 {
+            color: var(--green);
+        }
+        
+        .benefits-card.tradeoff h3 {
+            color: var(--orange);
+        }
+        
+        .benefits-list {
+            list-style: none;
+        }
+        
+        .benefits-list li {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+            color: var(--gray-light);
+        }
+        
+        .benefits-list li strong {
+            color: #fff;
+        }
+        
+        .benefits-card.positive .bullet {
+            color: var(--green);
+        }
+        
+        .benefits-card.tradeoff .bullet {
+            color: var(--orange);
+        }
+        
+        /* Stats */
+        .stat-card {
+            background: var(--bg-card);
+            border-radius: 1rem;
+            padding: 1.25rem;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+        }
+        
+        .stat-label {
+            color: var(--gray-light);
+            font-size: 0.85rem;
+            margin-top: 0.25rem;
+        }
+        
+        /* Footer */
+        footer {
+            border-top: 1px solid #374151;
+            padding: 2rem 1rem;
+            text-align: center;
+            color: var(--gray);
+            font-size: 0.9rem;
+        }
+        
+        footer p {
+            margin-bottom: 0.5rem;
+        }
+        
+        /* Animations */
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        /* Flow arrow animation for SVG */
+        .flow-line {
+            stroke-dasharray: 5, 5;
+            animation: flowArrow 0.5s linear infinite;
+        }
+        
+        @keyframes flowArrow {
+            from { stroke-dashoffset: 10; }
+            to { stroke-dashoffset: 0; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <h1><span class="highlight">DBRC</span> - Dynamic Block Remapping Cache</h1>
+        <p class="subtitle">A Fully Associative Cache Using Page-Table-Style Indirection</p>
+        <div class="meta">
+            <span>Felipe Thomaz Pedroni</span>
+            <span>•</span>
+            <span>Alberto F. De Souza</span>
+            <span>•</span>
+            <span>Claudine Badue</span>
+        </div>
+        <div class="meta" style="margin-top: 0.5rem;">
+            <span>UFES, Brazil</span>
+            <span>•</span>
+            <span>2008 / 2010</span>
+        </div>
+        <div style="margin-top: 1rem;">
+            <a href="https://ieeexplore.ieee.org/document/5644961/" target="_blank" rel="noopener" class="paper-link">
+                📄 IEEE Paper: "The Dynamic Block Remapping Cache" (SBAC-PAD 2010)
+            </a>
+        </div>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="nav">
+        <div class="nav-links">
+            <a href="#concept">Core Concept</a>
+            <a href="#architecture">Architecture</a>
+            <a href="#animation">Interactive Demo</a>
+            <a href="#benefits">Benefits</a>
+            <a href="#results">Results</a>
+        </div>
+    </nav>
+
+    <main>
+        <!-- Core Concept Section -->
+        <section id="concept">
+            <h2 class="section-title">
+                <span class="section-number">1</span>
+                The Core Concept
+            </h2>
+            
+            <div class="grid-2">
+                <div class="card">
+                    <h3 style="color: var(--amber);">Virtual Memory</h3>
+                    <div class="concept-row">
+                        <div class="concept-box" style="background: var(--amber-dark);">Page Dir</div>
+                        <span class="concept-arrow">→</span>
+                        <span class="concept-label">Hardware register (CR3)</span>
+                    </div>
+                    <div class="concept-row">
+                        <div class="concept-box" style="background: var(--blue-dark);">Page Table</div>
+                        <span class="concept-arrow">→</span>
+                        <span class="concept-label">Stored in RAM</span>
+                    </div>
+                    <div class="concept-row">
+                        <div class="concept-box" style="background: var(--purple-dark);">Data Page</div>
+                        <span class="concept-arrow">→</span>
+                        <span class="concept-label">Stored in RAM</span>
+                    </div>
+                    <p style="margin-top: 1rem;">
+                        Tables and data pages <span style="color: #fbbf24; font-weight: bold;">coexist in RAM</span>, 
+                        providing full flexibility in virtual→physical mapping.
+                    </p>
+                </div>
+
+                <div class="card highlight-cyan">
+                    <h3 style="color: var(--cyan);">DBRC (My Proposal)</h3>
+                    <div class="concept-row">
+                        <div class="concept-box" style="background: var(--amber);">L0T</div>
+                        <span class="concept-arrow">→</span>
+                        <span class="concept-label">In Block Matrix</span>
+                    </div>
+                    <div class="concept-row">
+                        <div class="concept-box" style="background: var(--blue);">L1T / L2T</div>
+                        <span class="concept-arrow">→</span>
+                        <span class="concept-label">In Block Matrix</span>
+                    </div>
+                    <div class="concept-row">
+                        <div class="concept-box" style="background: var(--purple);">Data Block</div>
+                        <span class="concept-arrow">→</span>
+                        <span class="concept-label">In Block Matrix</span>
+                    </div>
+                    <p style="margin-top: 1rem;">
+                        Tables and data blocks <span style="color: #fbbf24; font-weight: bold;">coexist in cache</span>, 
+                        achieving <span style="color: var(--cyan); font-weight: bold;">full associativity</span> without CAM hardware!
+                    </p>
+                </div>
+            </div>
+
+            <div class="insight-box">
+                <span class="highlight">Key Insight:</span> Just as virtual memory uses 
+                page tables stored in RAM to map virtual addresses to physical pages, DBRC uses block tables 
+                stored <em>in the cache itself</em> to map physical addresses to cache blocks. 
+                <span class="yellow">Any block can be stored anywhere in the cache.</span>
+            </div>
+        </section>
+
+        <!-- Architecture Section -->
+        <section id="architecture">
+            <h2 class="section-title">
+                <span class="section-number">2</span>
+                Architecture Components
+            </h2>
+
+            <div class="grid-3">
+                <div class="card">
+                    <div class="card-icon" style="background: var(--purple);">📦</div>
+                    <h3>Block Matrix</h3>
+                    <p>The main storage array. Contains ALL blocks: L0T, L1T, L2T tables AND data blocks. Each block is 64 bytes. A 1MB cache = 16,384 blocks.</p>
+                </div>
+
+                <div class="card">
+                    <div class="card-icon" style="background: var(--amber);">🗂️</div>
+                    <h3>Table Hierarchy</h3>
+                    <p>Like page tables! L0T points to L1T blocks, L1T points to L2T blocks, L2T points to data blocks. All tables live in the Block Matrix.</p>
+                </div>
+
+                <div class="card">
+                    <div class="card-icon" style="background: var(--cyan);">⚡</div>
+                    <h3>B-TLB (Block-TLB)</h3>
+                    <p>Small fully-associative cache (128 entries) that stores recent address translations. Achieves ~97% hit rate, bypassing table traversal.</p>
+                </div>
+
+                <div class="card">
+                    <div class="card-icon" style="background: var(--green);">🔢</div>
+                    <h3>Reuse Counters</h3>
+                    <p>Each block has a counter tracking access frequency. Enables GLOBAL replacement: any block with low reuse can be evicted.</p>
+                </div>
+
+                <div class="card">
+                    <div class="card-icon" style="background: var(--red);">🎯</div>
+                    <h3>VBIR</h3>
+                    <p>Victim Block Index Register. Scans blocks looking for victims. When reuse=0 is found, that block is selected for replacement.</p>
+                </div>
+
+                <div class="card">
+                    <div class="card-icon" style="background: #ec4899;">🏷️</div>
+                    <h3>TTAG (Tag Table)</h3>
+                    <p>Stores the original address tag and parent pointer for each block. Used for invalidation when a block is replaced.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Interactive Demo Section -->
+        <section id="animation">
+            <h2 class="section-title">
+                <span class="section-number">3</span>
+                Interactive Demo
+            </h2>
+            <p style="color: var(--gray-light); margin-bottom: 1.5rem;">
+                Select a scenario and step through the animation to see how DBRC handles different access patterns.
+            </p>
+
+            <div class="animation-container">
+                <!-- Scenario buttons -->
+                <div class="scenario-buttons" id="scenarioButtons">
+                    <button class="scenario-btn active" data-scenario="btlb_hit">B-TLB Hit</button>
+                    <button class="scenario-btn" data-scenario="btlb_miss">B-TLB Miss → Cache Hit</button>
+                    <button class="scenario-btn" data-scenario="miss_l2t">Miss in L2T</button>
+                    <button class="scenario-btn" data-scenario="miss_l1t">Miss in L1T</button>
+                    <button class="scenario-btn" data-scenario="miss_l0t">Miss in L0T</button>
+                    <button class="scenario-btn" data-scenario="replacement">Global Replacement</button>
+                </div>
+
+                <div class="scenario-desc" id="scenarioDesc">Fast path: B-TLB already has translation to L2T</div>
+
+                <!-- Animation grid -->
+                <div class="animation-grid">
+                    <!-- B-TLB Panel -->
+                    <div class="btlb-panel">
+                        <div class="btlb-title">B-TLB (Block-TLB)</div>
+                        <div class="btlb-subtitle">Caches recent translations</div>
+                        <div id="btlbEntries"></div>
+                        <div class="btlb-status idle" id="btlbStatus">Idle</div>
+                    </div>
+
+                    <!-- Block Matrix Panel -->
+                    <div class="matrix-panel">
+                        <div class="matrix-title">Block Matrix (All tables AND data live here)</div>
+                        <div class="matrix-subtitle">Each block: 64 bytes | Reuse counter shown in corner</div>
+                        
+                        <div class="address-display" id="addressDisplay">
+                            <div class="address-label">Physical Address Breakdown:</div>
+                            <div class="address-fields">
+                                <span class="address-field" style="background: var(--amber-dark);">L0T: 2 bits</span>
+                                <span class="address-field" style="background: var(--blue-dark);">L1T: 5 bits</span>
+                                <span class="address-field" style="background: var(--green-dark);">L2T: 5 bits</span>
+                                <span class="address-field" style="background: var(--gray-dark);">Offset: 6 bits</span>
+                            </div>
+                        </div>
+
+                        <div class="block-grid" id="blockGrid"></div>
+
+                        <div class="legend">
+                            <div class="legend-item">
+                                <div class="legend-color" style="background: var(--amber-dark);"></div>
+                                <span>L0T (Root)</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color" style="background: var(--blue-dark);"></div>
+                                <span>L1T Tables</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color" style="background: var(--green-dark);"></div>
+                                <span>L2T Tables</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color" style="background: #581c87;"></div>
+                                <span>Data Blocks</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color" style="background: var(--bg-dark); border: 2px dashed var(--gray-dark);"></div>
+                                <span>Empty</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Arrow display -->
+                <div class="arrow-display" id="arrowDisplay">
+                    <div class="arrow-content">
+                        <span id="arrowFrom">Block 0</span>
+                        <svg class="arrow-svg" viewBox="0 0 40 20">
+                            <defs>
+                                <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                                    <polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee" />
+                                </marker>
+                            </defs>
+                            <line x1="0" y1="10" x2="30" y2="10" stroke="#22d3ee" stroke-width="3" marker-end="url(#arrowhead)" class="flow-line" />
+                        </svg>
+                        <span id="arrowTo">Block 1</span>
+                    </div>
+                </div>
+
+                <!-- Step info -->
+                <div class="step-info" id="stepInfo">
+                    <div class="step-header">
+                        <span class="step-badge" id="stepBadge">Step 1/5</span>
+                        <span class="step-title" id="stepTitle">Loading...</span>
+                    </div>
+                    <p class="step-desc" id="stepDesc">Loading...</p>
+                </div>
+
+                <!-- Controls -->
+                <div class="controls">
+                    <button class="control-btn secondary" id="btnPrev">← Back</button>
+                    <button class="control-btn primary" id="btnPlay">▶ Play</button>
+                    <button class="control-btn secondary" id="btnNext">Next →</button>
+                    <select class="speed-select" id="speedSelect">
+                        <option value="3000">Slow</option>
+                        <option value="2000" selected>Normal</option>
+                        <option value="1000">Fast</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- Benefits Section -->
+        <section id="benefits">
+            <h2 class="section-title">
+                <span class="section-number">4</span>
+                Benefits & Trade-offs
+            </h2>
+
+            <div class="grid-2">
+                <div class="benefits-card positive">
+                    <h3>✓ Benefits</h3>
+                    <ul class="benefits-list">
+                        <li><span class="bullet">•</span><span><strong>Full Associativity:</strong> No conflict misses. Any address can map to any block.</span></li>
+                        <li><span class="bullet">•</span><span><strong>Global Replacement:</strong> Evict based on actual reuse across entire cache, not just one set.</span></li>
+                        <li><span class="bullet">•</span><span><strong>No CAM Hardware:</strong> Achieves full associativity using standard SRAM + indirection.</span></li>
+                        <li><span class="bullet">•</span><span><strong>Lower Energy:</strong> No tag array comparisons on every access (80% less dynamic energy).</span></li>
+                    </ul>
+                </div>
+
+                <div class="benefits-card tradeoff">
+                    <h3>⚖ Trade-offs</h3>
+                    <ul class="benefits-list">
+                        <li><span class="bullet">•</span><span><strong>Table Overhead:</strong> ~10% of cache holds tables instead of data.</span></li>
+                        <li><span class="bullet">•</span><span><strong>Multi-cycle Lookup:</strong> On B-TLB miss, must traverse table hierarchy.</span></li>
+                        <li><span class="bullet">•</span><span><strong>Complexity:</strong> More control logic than traditional caches.</span></li>
+                        <li><span class="bullet">•</span><span><strong>Multicore Partitioning:</strong> Demand-based, not utility-based sharing.</span></li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- Results Section -->
+        <section id="results">
+            <h2 class="section-title">
+                <span class="section-number">5</span>
+                Experimental Results (SPEC2000)
+            </h2>
+
+            <div class="grid-4">
+                <div class="stat-card">
+                    <div class="stat-value" style="color: var(--cyan);">27.7%</div>
+                    <div class="stat-label">Miss Rate Reduction</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" style="color: var(--green);">20.3%</div>
+                    <div class="stat-label">IPC Improvement</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" style="color: var(--purple);">80.9%</div>
+                    <div class="stat-label">Energy Reduction</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" style="color: var(--amber);">97%</div>
+                    <div class="stat-label">B-TLB Hit Rate</div>
+                </div>
+            </div>
+
+            <p style="color: var(--gray-light); font-size: 0.9rem; margin-top: 1.5rem;">
+                Results comparing 1MB DBRC vs 1MB 8-way set-associative cache on Alpha 21264 processor 
+                simulation using SPEC2000 benchmarks. Dual-core showed 32.4% IPC improvement, 
+                quad-core showed 44.5% IPC improvement.
+            </p>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <p><strong>Published Paper</strong></p>
+        <p style="margin-bottom: 1rem;">
+            <a href="https://ieeexplore.ieee.org/document/5644961/" target="_blank" rel="noopener" style="color: var(--cyan);">
+                "The Dynamic Block Remapping Cache" — IEEE SBAC-PAD 2010
+            </a>
+        </p>
+        <p>Felipe Thomaz Pedroni • Alberto F. De Souza • Claudine Badue</p>
+        <p>Federal University of Espírito Santo (UFES) • Brazil</p>
+        <p style="color: #4b5563; margin-top: 0.5rem;">
+            22nd International Symposium on Computer Architecture and High Performance Computing
+        </p>
+        <p style="color: #4b5563;">October 27-30, 2010</p>
+    </footer>
+
+    <script>
+        // ==================== DATA ====================
+        const blocks = [
+            { id: 0, type: 'l0t', label: 'L0T', reuse: 15 },
+            { id: 1, type: 'l1t', label: 'L1T-A', reuse: 12 },
+            { id: 2, type: 'l1t', label: 'L1T-B', reuse: 8 },
+            { id: 3, type: 'l2t', label: 'L2T-A', reuse: 10 },
+            { id: 4, type: 'l2t', label: 'L2T-B', reuse: 6 },
+            { id: 5, type: 'l2t', label: 'L2T-C', reuse: 4 },
+            { id: 6, type: 'data', label: 'D0', reuse: 3 },
+            { id: 7, type: 'data', label: 'D1', reuse: 7 },
+            { id: 8, type: 'data', label: 'D2', reuse: 2 },
+            { id: 9, type: 'data', label: 'D3', reuse: 5 },
+            { id: 10, type: 'data', label: 'D4', reuse: 1 },
+            { id: 11, type: 'data', label: 'D5', reuse: 4 },
+            { id: 12, type: 'empty', label: '-', reuse: 0 },
+            { id: 13, type: 'data', label: 'D6', reuse: 2 },
+            { id: 14, type: 'data', label: 'D7', reuse: 0 },
+            { id: 15, type: 'data', label: 'D8', reuse: 1 },
+        ];
+
+        const btlbData = [
+            { id: 0, valid: true, tag: '0x1A3', index: 3, target: 'L2T-A' },
+            { id: 1, valid: true, tag: '0x2B5', index: 4, target: 'L2T-B' },
+            { id: 2, valid: true, tag: '0x3C7', index: 7, target: 'D1' },
+            { id: 3, valid: false, tag: '-', index: null, target: '-' },
+        ];
+
+        const scenarios = {
+            btlb_hit: {
+                name: 'B-TLB Hit',
+                desc: 'Fast path: B-TLB already has translation to L2T',
+                steps: [
+                    { title: 'Address Arrives', desc: 'CPU sends physical address 0x1A3F00. Address is split into: L0T field, L1T field, L2T field, Offset.', showAddress: true, btlbStatus: 'searching', activeBlocks: [], btlbHighlight: -1 },
+                    { title: 'B-TLB Lookup', desc: 'Check B-TLB for cached translation. Looking for tag 0x1A3...', btlbStatus: 'searching', activeBlocks: [], btlbHighlight: -1 },
+                    { title: 'B-TLB HIT!', desc: 'Found! Entry 0 has tag=0x1A3, points to Block 3 (L2T-A). Skip L0T and L1T traversal!', btlbStatus: 'hit', activeBlocks: [], btlbHighlight: 0 },
+                    { title: 'Access L2T-A', desc: 'Go directly to Block 3 (L2T-A). Use L2T field of address to select entry. Entry points to Block 7.', btlbStatus: 'idle', activeBlocks: [3], arrow: { from: 3, to: 7 } },
+                    { title: 'Access Data Block', desc: 'Block 7 contains DATA (D1). Use offset to get bytes. CACHE HIT! Increment reuse counters.', success: true, activeBlocks: [7], reuse: [3, 7] },
+                ]
+            },
+            btlb_miss: {
+                name: 'B-TLB Miss → Cache Hit',
+                desc: 'B-TLB miss, full table traversal required',
+                steps: [
+                    { title: 'Address Arrives', desc: 'CPU sends physical address 0x4D2E00. Not seen before.', showAddress: true, btlbStatus: 'searching', activeBlocks: [] },
+                    { title: 'B-TLB Lookup', desc: 'Check B-TLB for tag 0x4D2... NOT FOUND.', btlbStatus: 'miss', activeBlocks: [] },
+                    { title: 'Access L0T', desc: 'B-TLB miss → start from L0T (Block 0). Use L0T field of address. Entry points to Block 1 (L1T-A).', btlbStatus: 'idle', activeBlocks: [0], arrow: { from: 0, to: 1 } },
+                    { title: 'Access L1T-A', desc: 'Block 1 is L1T-A. Use L1T field of address. Entry points to Block 5 (L2T-C).', activeBlocks: [1], arrow: { from: 1, to: 5 } },
+                    { title: 'Access L2T-C', desc: 'Block 5 is L2T-C. Use L2T field of address. Entry points to Block 9 (D3).', activeBlocks: [5], arrow: { from: 5, to: 9 } },
+                    { title: 'Access Data Block', desc: 'Block 9 contains DATA (D3). CACHE HIT! Update B-TLB with new translation. Increment reuse counters.', success: true, activeBlocks: [9], reuse: [0, 1, 5, 9], btlbStatus: 'update' },
+                ]
+            },
+            miss_l2t: {
+                name: 'Miss in L2T',
+                desc: 'L2T entry is invalid - data must be fetched from memory',
+                steps: [
+                    { title: 'Address Arrives', desc: 'CPU requests address 0x7F1A00. Data not in cache.', showAddress: true, btlbStatus: 'searching', activeBlocks: [] },
+                    { title: 'B-TLB Miss', desc: 'No translation in B-TLB for this address.', btlbStatus: 'miss', activeBlocks: [] },
+                    { title: 'Traverse to L0T', desc: 'Access Block 0 (L0T). Entry valid, points to Block 2 (L1T-B).', activeBlocks: [0], arrow: { from: 0, to: 2 } },
+                    { title: 'Traverse to L1T-B', desc: 'Access Block 2 (L1T-B). Entry valid, points to Block 4 (L2T-B).', activeBlocks: [2], arrow: { from: 2, to: 4 } },
+                    { title: 'L2T-B Entry INVALID', desc: 'Block 4 (L2T-B) entry is INVALID! Data block not in cache. CACHE MISS!', miss: true, activeBlocks: [4] },
+                    { title: 'Find Victim Block', desc: 'Need to allocate 1 block for data. Global replacement: scan reuse counters. Block 14 has reuse=0 → VICTIM!', victim: true, activeBlocks: [14], showAllReuse: true },
+                    { title: 'Fetch from Memory', desc: 'Request data from main memory (~225 cycles). Block 14 will hold new data.', activeBlocks: [14], memory: true },
+                    { title: 'Install Data', desc: 'Data arrives. Install in Block 14, update L2T-B entry to point to 14, update B-TLB, set reuse=1.', success: true, activeBlocks: [14] },
+                ]
+            },
+            miss_l1t: {
+                name: 'Miss in L1T',
+                desc: 'L1T entry is invalid - no L2T exists, must allocate L2T AND data',
+                steps: [
+                    { title: 'Address Arrives', desc: 'CPU requests address 0x8B2C00. This sub-region was never accessed.', showAddress: true, btlbStatus: 'searching', activeBlocks: [] },
+                    { title: 'B-TLB Miss', desc: 'No translation cached.', btlbStatus: 'miss', activeBlocks: [] },
+                    { title: 'Access L0T', desc: 'Access Block 0 (L0T). Entry VALID, points to Block 1 (L1T-A).', activeBlocks: [0], arrow: { from: 0, to: 1 } },
+                    { title: 'Access L1T-A', desc: 'Access Block 1 (L1T-A). Use L1T field to index... Entry is INVALID!', miss: true, activeBlocks: [1] },
+                    { title: 'Miss in L1T Entry', desc: 'L1T entry invalid means no L2T exists for this address. Need to allocate L2T AND data block!', miss: true, activeBlocks: [1] },
+                    { title: 'Find 2 Victim Blocks', desc: 'Global replacement: find 2 blocks with lowest reuse. Blocks 12, 14 selected (reuse: 0, 0).', victim: true, activeBlocks: [12, 14], showAllReuse: true },
+                    { title: 'Allocate L2T', desc: 'Block 12 → new L2T. Update L1T-A entry to point to Block 12.', activeBlocks: [12] },
+                    { title: 'Fetch and Install Data', desc: 'Fetch data from memory. Install in Block 14. Update L2T entry. Chain: L0T→1→12→14. Reuse counters set.', success: true, activeBlocks: [12, 14] },
+                ]
+            },
+            miss_l0t: {
+                name: 'Miss in L0T',
+                desc: 'L0T entry is invalid - no L1T exists, must allocate L1T, L2T, AND data',
+                steps: [
+                    { title: 'Address Arrives', desc: 'CPU requests address 0x9E3B00. This region was never accessed before.', showAddress: true, btlbStatus: 'searching', activeBlocks: [] },
+                    { title: 'B-TLB Miss', desc: 'No translation cached.', btlbStatus: 'miss', activeBlocks: [] },
+                    { title: 'Access L0T', desc: 'Access Block 0 (L0T). Use L0T field to index... Entry is INVALID!', miss: true, activeBlocks: [0] },
+                    { title: 'Miss in L0T Entry', desc: 'L0T entry invalid means no L1T exists for this address region. Need to allocate L1T, L2T, AND data block!', miss: true, activeBlocks: [0] },
+                    { title: 'Find 3 Victim Blocks', desc: 'Global replacement: find 3 blocks with lowest reuse. Blocks 10, 12, 14 selected (reuse: 1, 0, 0).', victim: true, activeBlocks: [10, 12, 14], showAllReuse: true },
+                    { title: 'Allocate Tables', desc: 'Block 12 → new L1T. Block 10 → new L2T. Update L0T entry to point to Block 12.', activeBlocks: [10, 12] },
+                    { title: 'Fetch and Install Data', desc: 'Fetch data from memory. Install in Block 14. Chain: L0T→12→10→14. All reuse counters initialized.', success: true, activeBlocks: [10, 12, 14] },
+                ]
+            },
+            replacement: {
+                name: 'Global Replacement',
+                desc: 'How DBRC chooses victim blocks using reuse counters',
+                steps: [
+                    { title: 'Replacement Needed', desc: 'Cache miss occurred. Need to find a block to replace. Unlike set-associative caches, ANY block can be victim!', showAllReuse: true, activeBlocks: [] },
+                    { title: 'VBIR Pointer', desc: 'VBIR (Victim Block Index Register) points to current candidate. Starts scanning from last position.', showAllReuse: true, activeBlocks: [10], vbir: 10 },
+                    { title: 'Check Block 10', desc: 'Block 10 reuse=1. Reuse > 0, so decrement counter and move VBIR to next block.', showAllReuse: true, activeBlocks: [10], vbir: 10, decrement: 10 },
+                    { title: 'Check Block 11', desc: 'Block 11 reuse=4. Reuse > 0, decrement and continue.', showAllReuse: true, activeBlocks: [11], vbir: 11, decrement: 11 },
+                    { title: 'Check Block 12', desc: 'Block 12 is EMPTY (reuse=0). Found victim!', showAllReuse: true, victim: true, activeBlocks: [12], vbir: 12 },
+                    { title: 'Victim Selected', desc: 'Block 12 selected. If it held valid data, write back to memory. If it held a table, invalidate children. Now allocate for new block.', success: true, showAllReuse: true, activeBlocks: [12] },
+                    { title: 'Key Insight', desc: 'GLOBAL replacement across entire cache! Tables and data compete fairly based on actual reuse. High-reuse tables (like L0T) are protected. Rarely-used data gets evicted.', showAllReuse: true, activeBlocks: [0, 1, 2] },
+                ]
+            }
+        };
+
+        // ==================== STATE ====================
+        let currentScenario = 'btlb_hit';
+        let currentStep = 0;
+        let isPlaying = false;
+        let playInterval = null;
+        let speed = 2000;
+
+        // ==================== DOM ELEMENTS ====================
+        const scenarioButtons = document.getElementById('scenarioButtons');
+        const scenarioDesc = document.getElementById('scenarioDesc');
+        const btlbEntriesEl = document.getElementById('btlbEntries');
+        const btlbStatusEl = document.getElementById('btlbStatus');
+        const blockGridEl = document.getElementById('blockGrid');
+        const addressDisplay = document.getElementById('addressDisplay');
+        const arrowDisplay = document.getElementById('arrowDisplay');
+        const arrowFrom = document.getElementById('arrowFrom');
+        const arrowTo = document.getElementById('arrowTo');
+        const stepInfo = document.getElementById('stepInfo');
+        const stepBadge = document.getElementById('stepBadge');
+        const stepTitle = document.getElementById('stepTitle');
+        const stepDesc = document.getElementById('stepDesc');
+        const btnPrev = document.getElementById('btnPrev');
+        const btnPlay = document.getElementById('btnPlay');
+        const btnNext = document.getElementById('btnNext');
+        const speedSelect = document.getElementById('speedSelect');
+
+        // ==================== RENDER FUNCTIONS ====================
+        function renderBtlb(step) {
+            btlbEntriesEl.innerHTML = '';
+            btlbData.forEach((entry, idx) => {
+                const div = document.createElement('div');
+                div.className = 'btlb-entry' + (entry.valid ? '' : ' invalid') + (step.btlbHighlight === idx ? ' highlighted' : '');
+                div.innerHTML = `
+                    <div class="btlb-entry-header">
+                        <span style="color: var(--gray-light);">[${idx}]</span>
+                        <span class="${entry.valid ? 'btlb-valid' : 'btlb-invalid'}">${entry.valid ? 'V' : 'I'}</span>
+                    </div>
+                    ${entry.valid ? `<div style="color: var(--gray-light);">Tag: ${entry.tag}</div><div style="color: var(--cyan);">→ Block ${entry.index}</div>` : ''}
+                `;
+                btlbEntriesEl.appendChild(div);
+            });
+
+            // Status
+            const status = step.btlbStatus || 'idle';
+            btlbStatusEl.className = 'btlb-status ' + status;
+            const statusText = {
+                'idle': 'Idle',
+                'searching': 'Searching...',
+                'hit': '✓ HIT!',
+                'miss': '✗ MISS',
+                'update': 'Updating...'
+            };
+            btlbStatusEl.textContent = statusText[status] || 'Idle';
+        }
+
+        function renderBlocks(step) {
+            blockGridEl.innerHTML = '';
+            blocks.forEach(block => {
+                const div = document.createElement('div');
+                let classes = ['block', block.type];
+                
+                if (step.activeBlocks && step.activeBlocks.includes(block.id)) {
+                    if (step.success) classes.push('success');
+                    else if (step.victim) classes.push('victim');
+                    else if (step.miss) classes.push('miss-block');
+                    else classes.push('active');
+                }
+                
+                div.className = classes.join(' ');
+                
+                // Reuse badge
+                const showReuse = step.showAllReuse || (step.reuse && step.reuse.includes(block.id));
+                let reuseValue = block.reuse;
+                let reuseBadgeClass = 'reuse-badge';
+                if (showReuse && block.type !== 'empty') {
+                    reuseBadgeClass += ' visible';
+                    if (step.reuse && step.reuse.includes(block.id)) {
+                        reuseBadgeClass += ' incremented';
+                        reuseValue = block.reuse + 1;
+                    }
+                    if (step.decrement === block.id) {
+                        reuseBadgeClass += ' decremented';
+                        reuseValue = Math.max(0, block.reuse - 1);
+                    }
+                }
+                
+                // VBIR pointer
+                const showVbir = step.vbir === block.id;
+                
+                div.innerHTML = `
+                    <span class="vbir-pointer ${showVbir ? 'visible' : ''}">▶</span>
+                    <div class="reuse-badge ${reuseBadgeClass}">${reuseValue}</div>
+                    <div class="block-id">#${block.id}</div>
+                    <div class="block-label">${block.label}</div>
+                    <div class="block-type">${block.type === 'l0t' ? 'ROOT' : block.type === 'l1t' || block.type === 'l2t' ? 'TBL' : block.type === 'data' ? 'DATA' : ''}</div>
+                `;
+                
+                blockGridEl.appendChild(div);
+            });
+        }
+
+        function render() {
+            const scenario = scenarios[currentScenario];
+            const step = scenario.steps[currentStep];
+
+            // Scenario description
+            scenarioDesc.textContent = scenario.desc;
+
+            // Address display
+            addressDisplay.className = 'address-display' + (step.showAddress ? ' visible' : '');
+
+            // Render B-TLB
+            renderBtlb(step);
+
+            // Render blocks
+            renderBlocks(step);
+
+            // Arrow
+            if (step.arrow) {
+                arrowDisplay.className = 'arrow-display visible';
+                arrowFrom.textContent = 'Block ' + step.arrow.from;
+                arrowTo.textContent = 'Block ' + step.arrow.to;
+            } else {
+                arrowDisplay.className = 'arrow-display';
+            }
+
+            // Step info
+            stepInfo.className = 'step-info' + (step.success ? ' success' : '') + (step.miss ? ' miss' : '') + (step.victim ? ' victim' : '');
+            stepBadge.textContent = `Step ${currentStep + 1}/${scenario.steps.length}`;
+            stepTitle.textContent = step.title;
+            stepDesc.textContent = step.desc;
+
+            // Buttons state
+            btnPrev.disabled = currentStep === 0;
+            btnNext.disabled = currentStep >= scenario.steps.length - 1;
+            
+            if (currentStep >= scenario.steps.length - 1) {
+                btnPlay.textContent = '↺ Restart';
+                btnPlay.className = 'control-btn primary';
+            } else if (isPlaying) {
+                btnPlay.textContent = '⏸ Pause';
+                btnPlay.className = 'control-btn danger';
+            } else {
+                btnPlay.textContent = '▶ Play';
+                btnPlay.className = 'control-btn primary';
+            }
+
+            // Scenario buttons
+            document.querySelectorAll('.scenario-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.scenario === currentScenario);
+            });
+        }
+
+        // ==================== EVENT HANDLERS ====================
+        scenarioButtons.addEventListener('click', (e) => {
+            if (e.target.classList.contains('scenario-btn')) {
+                stopPlaying();
+                currentScenario = e.target.dataset.scenario;
+                currentStep = 0;
+                render();
+            }
+        });
+
+        btnPrev.addEventListener('click', () => {
+            if (currentStep > 0) {
+                currentStep--;
+                render();
+            }
+        });
+
+        btnNext.addEventListener('click', () => {
+            const scenario = scenarios[currentScenario];
+            if (currentStep < scenario.steps.length - 1) {
+                currentStep++;
+                render();
+            }
+        });
+
+        btnPlay.addEventListener('click', () => {
+            const scenario = scenarios[currentScenario];
+            
+            if (currentStep >= scenario.steps.length - 1) {
+                currentStep = 0;
+                render();
+                return;
+            }
+            
+            if (isPlaying) {
+                stopPlaying();
+            } else {
+                startPlaying();
+            }
+        });
+
+        speedSelect.addEventListener('change', (e) => {
+            speed = parseInt(e.target.value);
+            if (isPlaying) {
+                stopPlaying();
+                startPlaying();
+            }
+        });
+
+        function startPlaying() {
+            isPlaying = true;
+            render();
+            playInterval = setInterval(() => {
+                const scenario = scenarios[currentScenario];
+                if (currentStep < scenario.steps.length - 1) {
+                    currentStep++;
+                    render();
+                } else {
+                    stopPlaying();
+                }
+            }, speed);
+        }
+
+        function stopPlaying() {
+            isPlaying = false;
+            if (playInterval) {
+                clearInterval(playInterval);
+                playInterval = null;
+            }
+            render();
+        }
+
+        // ==================== INIT ====================
+        render();
+    </script>
+</body>
+</html>
