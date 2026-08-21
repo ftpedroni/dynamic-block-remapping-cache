@@ -8,6 +8,17 @@ body { margin: 0; background: #0D0900; color: #DAA520; font-family: monospace; d
 .controls { display: flex; gap: 20px; padding: 10px; align-items: center; }
 input[type=range] { width: 180px; }
 span { min-width: 30px; display: inline-block; }
+.thesis-link {
+  margin-top: 16px;
+  padding: 10px 20px;
+  border: 1px solid #B8860B;
+  color: #DAA520;
+  text-decoration: none;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+}
+.thesis-link:hover { background: #1a1000; }
+.footer { margin-top: 8px; font-size: 11px; color: #5C4A00; padding-bottom: 20px; }
 </style>
 </head>
 <body>
@@ -15,6 +26,12 @@ span { min-width: 30px; display: inline-block; }
   <label>Cores 2&3 offset Y: <input type="range" id="offset" min="0" max="60" value="10" step="1"> <span id="oval">10</span>px</label>
 </div>
 <canvas id="c"></canvas>
+
+<a class="thesis-link" href="felipe_pedroni_dissertação_mestrado_en-US.pdf" target="_blank">
+  📄 Master's Thesis — "Simulation of a Multicore Architecture Based on the Alpha 21264" (2008)
+</a>
+<div class="footer">sim-alpha · pthreads · cycle-barrier sync · the DLC nobody asked for</div>
+
 <script>
 const img = new Image();
 
